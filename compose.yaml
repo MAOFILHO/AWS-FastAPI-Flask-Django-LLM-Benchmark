@@ -1,0 +1,45 @@
+# Each Variant has its own service; the runner starts one at a time.
+x-variant: &variant
+  cpus: 2
+  mem_limit: 2g
+  ulimits: {nofile: 65536}
+  environment:
+    LLM_URL: http://mock-llm:9000
+    DOCUMENTS_PATH: /testdata/documents.json
+  volumes: ["./testdata:/testdata:ro"]
+  networks: {default: {aliases: [app]}}
+  depends_on: [mock-llm]
+
+services:
+  mock-llm:
+    build: mock_llm
+    ulimits: {nofile: 65536}
+    environment:
+      DELAY_MEDIAN_MS: ${DELAY_MEDIAN_MS:-800}
+      DELAY_P99_MS: ${DELAY_P99_MS:-6000}
+      DELAY_CAP_MS: ${DELAY_CAP_MS:-15000}
+
+  fastapi-eventloop:
+    <<: *variant
+    profiles: [variant]
+    build: apps/fastapi_app
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --workers 2 --no-access-log
+
+  flask-threads:
+    <<: *variant
+    profiles: [variant]
+    build: apps/flask_app
+    command: gunicorn app:app --bind 0.0.0.0:8000 --worker-class gthread --workers 2 --threads ${THREADS:-40}
+
+  k6:
+    profiles: [load]
+    image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+    ulimits: {nofile: 65536}
+    volumes: ["./load:/load:ro", "./results:/results"]
+    user: "0"
+
+  contract-tests:
+    profiles: [test]
+    build: contract
+    volumes: ["./contract:/contract:ro"]
+    command: pytest -q -p no:cacheprovider /contract

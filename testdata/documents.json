@@ -1,0 +1,10 @@
+[
+  {"id": "refunds", "text": "Refunds are issued to the original payment method within five business days of approval."},
+  {"id": "shipping", "text": "Standard shipping takes three to seven days and express shipping arrives the next business day."},
+  {"id": "accounts", "text": "Reset your account password from the sign in page using the link sent to your email."},
+  {"id": "billing", "text": "Invoices are sent on the first day of each month and payment is due within thirty days."},
+  {"id": "security", "text": "All customer data is encrypted at rest and in transit and access is logged."},
+  {"id": "support", "text": "Support is available by email every day and by phone during business hours."},
+  {"id": "limits", "text": "Each account may send up to one thousand requests per minute before rate limits apply."},
+  {"id": "cancellation", "text": "Cancel a subscription at any time and keep access until the end of the billing period."}
+]

@@ -1,0 +1,45 @@
+"""Draw Added Latency and error rate against arrival rate: bench/chart.py results/dev"""
+
+import json
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+folder = Path(sys.argv[1])
+runs = defaultdict(lambda: defaultdict(list))
+published = True
+for path in folder.glob("*.json"):
+    r = json.loads(path.read_text())
+    if r["variant"] != "mock":
+        runs[r["variant"]][r["rate"]].append(r)
+        published = published and r["published"]
+if not runs:
+    raise SystemExit(f"no Variant results in {folder}")
+
+fig, (top, bottom) = plt.subplots(2, 1, figsize=(8, 7), sharex=True, height_ratios=[2, 1])
+for variant, by_rate in sorted(runs.items()):
+    rates = sorted(by_rate)
+    p95 = [statistics.median((r["added_latency_ms"] or {}).get("p(95)", float("nan")) for r in by_rate[x]) for x in rates]
+    errors = [100 * statistics.median(r["error_rate"] for r in by_rate[x]) for x in rates]
+    top.plot(rates, p95, marker="o", label=variant)
+    bottom.plot(rates, errors, marker="o")
+top.axhline(250, color="grey", linestyle="--", linewidth=1)
+top.text(min(min(b) for b in runs.values()), 280, "limit: 250 ms", color="grey", fontsize=9)
+top.set(yscale="log", ylabel="p95 Added Latency (ms)",
+        title="Realistic chat" + ("" if published else " (development run, not for quoting)"))
+top.legend()
+ticks = sorted({x for b in runs.values() for x in b})
+bottom.set(xscale="log", xlabel="Arrival rate (requests/s)", ylabel="Errors (%)", ylim=(-3, 103))
+bottom.set_xticks(ticks, [str(x) for x in ticks])
+bottom.minorticks_off()
+for ax in (top, bottom):
+    ax.grid(alpha=0.3)
+fig.tight_layout()
+fig.savefig(folder / "chart.png", dpi=150)
+print(folder / "chart.png")

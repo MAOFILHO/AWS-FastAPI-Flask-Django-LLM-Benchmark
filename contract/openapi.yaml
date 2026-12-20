@@ -1,0 +1,77 @@
+openapi: 3.1.0
+info:
+  title: LLM backend Contract
+  version: 0.1.0
+  description: Every Variant must satisfy this Contract with equivalent responses.
+paths:
+  /healthz:
+    get:
+      responses:
+        "200":
+          description: Ready to serve
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {const: ok}
+  /v1/chat:
+    post:
+      parameters:
+        - name: X-Request-Id
+          in: header
+          required: false
+          description: Forwarded to the Mock LLM, which derives the delay from it.
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ChatRequest"}
+      responses:
+        "200":
+          description: Answer
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChatResponse"}
+        "422":
+          description: Malformed JSON or a body that fails validation
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              example: {detail: invalid request}
+        "502":
+          description: The LLM failed or timed out
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              example: {detail: upstream error}
+components:
+  schemas:
+    ChatRequest:
+      type: object
+      required: [message]
+      properties:
+        message: {type: string, minLength: 1, maxLength: 4000}
+    ChatResponse:
+      type: object
+      additionalProperties: false
+      required: [answer, sources, llm_delay_ms]
+      properties:
+        answer: {type: string}
+        sources:
+          description: Ids of the two best-matching documents, best first. Ties go to the earlier document.
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: {type: string}
+        llm_delay_ms:
+          description: The delay the Mock LLM deliberately took, used to compute Added Latency.
+          type: number
+    Error:
+      type: object
+      additionalProperties: false
+      required: [detail]
+      properties:
+        detail: {type: string}
