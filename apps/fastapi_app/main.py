@@ -5,7 +5,9 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
+import aiohttp
 import httpx
+from httpx_aiohttp import AiohttpTransport
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -32,7 +34,12 @@ async def lifespan(app: FastAPI):
     async with httpx.AsyncClient(
         base_url=os.environ["LLM_URL"],
         timeout=30,
-        limits=httpx.Limits(max_connections=1000, max_keepalive_connections=1000),
+        # httpx's default pool was the bottleneck at 150 req/s; see ADR 0003.
+        transport=AiohttpTransport(
+            client=lambda: aiohttp.ClientSession(
+                connector=aiohttp.TCPConnector(limit=1000)
+            )
+        ),
     ) as client:
         app.state.llm = client
         yield

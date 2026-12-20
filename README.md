@@ -42,9 +42,9 @@ python3 -m venv .venv && .venv/bin/pip install -r bench/requirements.txt
 - **40 threads per worker**, matching FastAPI's default thread pool. Set `THREADS` to change it.
 - **1,000 `httpx` connections per worker.** The default of 100 would silently throttle event loop Variants.
 
-## Known issue: the HTTP client hides the result
+## Finding: the default HTTP client is the bottleneck
 
-With the current `httpx` client, `fastapi-eventloop` saturates both CPUs and fails at 150 requests/s. Profiling shows the time going to httpx's connection pool, which rescans every open connection on each request. In a development test, changing only the connection layer to `httpx-aiohttp` let it pass at 1,000 requests/s. Until this is resolved, results measure the client, not the concurrency model.
+With plain `httpx`, `fastapi-eventloop` uses both CPUs and fails at 150 requests/s because httpx's connection pool rescans every open connection on each request. The app now uses the `httpx-aiohttp` transport, which keeps the `httpx` API (see [ADR 0003](docs/adr/0003-aiohttp-transport-for-async-variants.md)).
 
 ## Not tested
 
