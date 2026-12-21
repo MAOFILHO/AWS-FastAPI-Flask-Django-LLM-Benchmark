@@ -29,7 +29,8 @@ def compose(*args, check=True):
 
 
 def start(variant):
-    compose("rm", "-sf", "fastapi-eventloop", "flask-threads", "mock-llm")
+    # Every Variant answers to the network alias "app", so only one may run at a time.
+    compose("down")
     compose("up", "-d", "--build", "mock-llm", *([] if variant == "mock" else [variant]))
     if variant == "mock":
         time.sleep(2)
