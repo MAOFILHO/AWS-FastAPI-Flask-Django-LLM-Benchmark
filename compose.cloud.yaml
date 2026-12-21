@@ -1,0 +1,14 @@
+# Added on cloud machines (COMPOSE_FILE=compose.yaml:compose.cloud.yaml) so the
+# Variant's machine and the load machine can reach each other.
+x-published: &published
+  ports: ["8000:8000"]
+
+services:
+  mock-llm:
+    ports: ["9000:9000"]
+  fastapi-eventloop: *published
+  fastapi-threads: *published
+  django-eventloop: *published
+  django-threads: *published
+  flask-threads: *published
+  flask-gevent: *published

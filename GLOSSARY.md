@@ -42,3 +42,7 @@ _Avoid_: Tuned, optimized, default
 **Published Run**:
 A benchmark run on the dedicated cloud machines whose numbers may be quoted. Runs on a laptop or in CI are never Published Runs.
 _Avoid_: Official run, real run
+
+**Rehearsal**:
+A run on cheap, burstable cloud machines whose only purpose is to prove the cloud scripts work. Its numbers are never quoted.
+_Avoid_: Dry run, test run

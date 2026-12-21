@@ -1,0 +1,128 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  LLM backend benchmark: one machine for the Variant under test, one for k6 and the Mock LLM.
+  Both machines terminate themselves after SelfDestructMinutes, even if nobody deletes the stack.
+
+Parameters:
+  AppInstanceType:
+    Type: String
+    Description: Machine for the Variant under test (the Variant itself is limited to 2 CPUs)
+  LoadInstanceType:
+    Type: String
+    Description: Machine for k6 and the Mock LLM
+  SelfDestructMinutes:
+    Type: Number
+    MinValue: 30
+    MaxValue: 1440
+  SshCidr:
+    Type: String
+    Description: The only address allowed to connect over SSH, e.g. 203.0.113.7/32
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: A subnet that assigns public IPs and offers both machine types
+  ImageId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id
+
+Resources:
+  # The private key is kept in SSM Parameter Store at /ec2/keypair/<KeyPairId> and deleted with the stack.
+  KeyPair:
+    Type: AWS::EC2::KeyPair
+    Properties:
+      KeyName: !Sub ${AWS::StackName}
+      KeyType: ed25519
+
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: SSH from one address; anything between the benchmark machines
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref SshCidr
+
+  SecurityGroupSelf:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref SecurityGroup
+      IpProtocol: "-1"
+      SourceSecurityGroupId: !Ref SecurityGroup
+
+  LaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        ImageId: !Ref ImageId
+        KeyName: !Ref KeyPair
+        SecurityGroupIds: [!Ref SecurityGroup]
+        InstanceInitiatedShutdownBehavior: terminate
+        MetadataOptions:
+          HttpTokens: required
+        BlockDeviceMappings:
+          - DeviceName: /dev/sda1
+            Ebs:
+              VolumeSize: 30
+              VolumeType: gp3
+              DeleteOnTermination: true
+        TagSpecifications:
+          - ResourceType: volume
+            Tags:
+              - Key: Project
+                Value: llm-backend-bench
+        UserData:
+          Fn::Base64: !Sub |
+            #!/bin/bash
+            set -euxo pipefail
+            # First, so the machine ends even if the rest of the setup fails.
+            shutdown -h +${SelfDestructMinutes}
+            # Small rehearsal machines need swap to build the k6 image.
+            if [ "$(awk '/MemTotal/ {print $2}' /proc/meminfo)" -lt 4000000 ]; then
+              fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+            fi
+            install -m 0755 -d /etc/apt/keyrings
+            curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+            echo "deb [arch=arm64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu noble stable" \
+              > /etc/apt/sources.list.d/docker.list
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+            usermod -aG docker ubuntu
+
+  AppInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: !Ref AppInstanceType
+      SubnetId: !Ref SubnetId
+      LaunchTemplate:
+        LaunchTemplateId: !Ref LaunchTemplate
+        Version: !GetAtt LaunchTemplate.LatestVersionNumber
+      Tags:
+        - Key: Name
+          Value: !Sub ${AWS::StackName}-app
+
+  LoadInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: !Ref LoadInstanceType
+      SubnetId: !Ref SubnetId
+      LaunchTemplate:
+        LaunchTemplateId: !Ref LaunchTemplate
+        Version: !GetAtt LaunchTemplate.LatestVersionNumber
+      Tags:
+        - Key: Name
+          Value: !Sub ${AWS::StackName}-load
+
+Outputs:
+  KeyPairId:
+    Value: !GetAtt KeyPair.KeyPairId
+  AppPublicIp:
+    Value: !GetAtt AppInstance.PublicIp
+  AppPrivateIp:
+    Value: !GetAtt AppInstance.PrivateIp
+  LoadPublicIp:
+    Value: !GetAtt LoadInstance.PublicIp
+  LoadPrivateIp:
+    Value: !GetAtt LoadInstance.PrivateIp

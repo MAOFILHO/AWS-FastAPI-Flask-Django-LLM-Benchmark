@@ -4,7 +4,7 @@ x-variant: &variant
   mem_limit: 2g
   ulimits: {nofile: 65536}
   environment:
-    LLM_URL: http://mock-llm:9000
+    LLM_URL: ${LLM_URL:-http://mock-llm:9000}
     DOCUMENTS_PATH: /testdata/documents.json
   volumes: ["./testdata:/testdata:ro"]
   networks: {default: {aliases: [app]}}
@@ -52,7 +52,7 @@ services:
     build: apps/django_app
     command: uvicorn benchsite.asgi:application --host 0.0.0.0 --port 8000 --workers 2 --no-access-log
     environment:
-      LLM_URL: http://mock-llm:9000
+      LLM_URL: ${LLM_URL:-http://mock-llm:9000}
       DOCUMENTS_PATH: /testdata/documents.json
       DJANGO_URLCONF: benchsite.urls_async
 
@@ -62,7 +62,7 @@ services:
     build: apps/django_app
     command: gunicorn benchsite.wsgi:application --bind 0.0.0.0:8000 --worker-class gthread --workers 2 --threads ${THREADS:-40}
     environment:
-      LLM_URL: http://mock-llm:9000
+      LLM_URL: ${LLM_URL:-http://mock-llm:9000}
       DOCUMENTS_PATH: /testdata/documents.json
       DJANGO_URLCONF: benchsite.urls_threads
 

@@ -52,7 +52,7 @@ export default function () {
     : { method: 'GET', headers, timeout: '30s' };
   const url = direct
     ? 'http://mock-llm:9000/v1/completions'
-    : `http://app:8000/v1/chat/stream?message=${encodeURIComponent(message)}`;
+    : `${__ENV.APP_URL || 'http://app:8000'}/v1/chat/stream?message=${encodeURIComponent(message)}`;
   if (measuring) started.add(1);
 
   const start = Date.now();

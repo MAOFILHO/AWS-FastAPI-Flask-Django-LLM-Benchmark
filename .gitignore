@@ -5,3 +5,5 @@ __pycache__/
 .pytest_cache/
 results/dev/
 results/smoke/
+cloud/.state/
+cloud/ledger.tsv

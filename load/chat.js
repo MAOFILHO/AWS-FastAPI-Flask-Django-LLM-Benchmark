@@ -8,7 +8,8 @@ const rate = Number(__ENV.RATE);
 const warmup = Number(__ENV.WARMUP_S);
 const measure = Number(__ENV.MEASURE_S);
 const direct = __ENV.TARGET === 'mock'; // calibration: skip the backend
-const url = direct ? 'http://mock-llm:9000/v1/completions' : 'http://app:8000/v1/chat';
+const app = __ENV.APP_URL || 'http://app:8000';
+const url = direct ? 'http://mock-llm:9000/v1/completions' : `${app}/v1/chat`;
 
 const arrivals = (duration, startTime) => ({
   executor: 'constant-arrival-rate',

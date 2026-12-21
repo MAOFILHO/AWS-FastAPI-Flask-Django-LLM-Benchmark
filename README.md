@@ -88,6 +88,7 @@ subtract it.
 | **Contract tests** | `pytest` + `jsonschema` against [contract/openapi.yaml](contract/openapi.yaml) |
 | **Charts** | `matplotlib` |
 | **CI** | GitHub Actions (`checks.yml`) |
+| **Cloud (IaC)** | AWS CloudFormation ([cloud/stack.yaml](cloud/stack.yaml)), Graviton EC2 machines |
 
 ## Requirements
 
@@ -151,12 +152,14 @@ instant fastapi-eventloop      250/s rep 1  added p95 3.3 ms  errors 0.00%  drop
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--scenario` | `chat` | `chat`, `stream` or `instant` |
+| `--scenario` | `chat` | One or more of `chat`, `stream` and `instant` |
 | `--variants` | (required) | Variants to run, or `mock` to calibrate |
 | `--rates` | depends on scenario | Arrival rates in requests/s |
 | `--reps` | `1` | Repetitions of every Variant and rate |
 | `--warmup` / `--measure` | `30` / `90` | Seconds of warm-up and measured load |
 | `--out` | `dev` | Folder under `results/` |
+| `--plan` | | Print the number of runs and minutes, then exit |
+| `--app-ssh`, `--app-url`, `--llm-url` | | Run Variants on another machine (used by the cloud script) |
 
 Environment variables read by Docker Compose:
 
@@ -182,6 +185,10 @@ api-benchmark/
 │   ├── contract.sh           # contract tests against one or more Variants
 │   └── chart.py              # one chart per scenario
 ├── testdata/documents.json   # small in-memory document set for retrieval
+├── cloud/
+│   ├── stack.yaml            # CloudFormation: two machines, firewall, SSH key
+│   └── aws.sh                # create, run, fetch results, delete
+├── compose.cloud.yaml        # publishes ports between the two cloud machines
 ├── docs/adr/                 # design decisions
 ├── .github/workflows/        # CI: checks.yml
 ├── results/                  # run output (not committed)
@@ -211,6 +218,46 @@ Runs on every push and pull request, on GitHub's free runners:
 - **`load-image`**: builds the k6 image, so a broken `xk6-sse` patch fails early.
 
 CI checks correctness only. Benchmarks need dedicated, quiet machines, so they are never run in CI.
+
+## Cloud Runs (AWS)
+
+Published Runs use two dedicated machines, created and deleted as one CloudFormation stack:
+
+| Machine | Size | Runs | Price (us-east-1) |
+|---------|------|------|-------------------|
+| Variant | `c7g.xlarge`, 4 vCPUs | the Variant under test, still limited to 2 CPUs | $0.145/hour |
+| Load | `c7g.2xlarge`, 8 vCPUs | k6 and the Mock LLM | $0.290/hour |
+
+A Rehearsal uses two `t4g.small` machines (about $0.03/hour) to test the scripts. Burstable
+machines run out of CPU credits, so Rehearsal numbers are never quoted.
+
+Cost guards:
+
+- **Self-destruct.** Each machine shuts itself down, and is terminated, after the planned run time
+  plus 45 minutes, even if your laptop is off.
+- **Hard stop.** `aws.sh` keeps an estimate of every run in `cloud/ledger.tsv` and refuses to start
+  one that would take the total past $30.
+- **Budget alert.** `cloud/aws.sh budget` creates an AWS budget of $25/month that emails at 80% and 100%,
+  counting credits as spending.
+- **One command to clean up.** `cloud/aws.sh down` deletes the whole stack.
+
+```bash
+brew install awscli && aws configure            # or: aws sso login
+cloud/aws.sh preflight                          # login, region and vCPU quota (a Published Run needs 12)
+cloud/aws.sh budget you@example.com             # once
+
+# Shows the machines, plan, self-destruct time and cost, then asks before creating anything
+cloud/aws.sh run --size rehearsal -- --variants fastapi-eventloop flask-threads --rates 25 150 --warmup 10 --measure 20
+cloud/aws.sh run --size published -- --scenario chat stream instant --reps 3 \
+  --variants fastapi-eventloop fastapi-threads django-eventloop django-threads flask-threads flask-gevent
+
+cloud/aws.sh status                             # progress
+cloud/aws.sh wait                               # when finished: copy results to results/, then delete everything
+```
+
+The machines get a copy of the last commit, which is recorded in every result. The Variant
+machine runs only the Variant; `bench/run.py` on the load machine controls it over SSH, so the
+Mock LLM and k6 never compete with it for CPU.
 
 ## Deliberate Settings
 
