@@ -11,8 +11,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-TITLES = {"chat": "Realistic chat", "stream": "Streaming chat"}
-Y_LABELS = {"chat": "p95 Added Latency (ms)", "stream": "p95 Added time to first token (ms)"}
+TITLES = {"chat": "Realistic chat", "stream": "Streaming chat", "instant": "Instant answers (Mock LLM delay 0)"}
+Y_LABELS = {"chat": "p95 Added Latency (ms)", "stream": "p95 Added time to first token (ms)",
+            "instant": "p95 Added Latency (ms)"}
 
 
 def draw(folder, scenario, runs, published):

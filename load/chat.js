@@ -1,4 +1,5 @@
-// Realistic chat at a fixed arrival rate: a warm-up, then a measured window.
+// Chat at a fixed arrival rate: a warm-up, then a measured window.
+// Also drives the instant scenario, where the runner sets the Mock LLM delay to zero.
 import http from 'k6/http';
 import exec from 'k6/execution';
 import { Counter, Trend } from 'k6/metrics';
@@ -63,7 +64,7 @@ export function handleSummary(data) {
   const expected = count('chat_started') + dropped;
   return {
     [__ENV.OUT]: JSON.stringify({
-      scenario: 'chat',
+      scenario: __ENV.SCENARIO || 'chat',
       rate,
       rep: Number(__ENV.REP),
       warmup_s: warmup,

@@ -1,70 +1,246 @@
-# LLM Backend Benchmark
+# LLM Backend Benchmark: FastAPI vs Django vs Flask
 
-When a backend spends most of each request waiting on an LLM, does the **concurrency model** matter more than the **web framework**?
+When a backend spends most of each request waiting on an LLM, does the **concurrency model**
+matter more than the **web framework**?
 
-> **Status: in development.** All six Variants and two of three scenarios (chat and streaming) exist. There are no Published Runs yet, so no numbers here should be quoted.
+This project compares **6 backend Variants** (3 frameworks × their concurrency models) against
+the **same API contract, the same seeded Mock LLM and the same load**, judging every Variant
+by one pass rule. Each Variant gets the same resources: 2 CPUs and 2 worker processes.
 
-Terms such as Variant, Added Latency and Capacity are defined in [GLOSSARY.md](GLOSSARY.md). Design decisions are in [docs/adr](docs/adr).
+> **Status: in development.** All six Variants and all three scenarios (chat, streaming and
+> instant) exist. There are no Published Runs yet, so no numbers here should be quoted.
 
-## What exists
+Terms such as Variant, Added Latency and Capacity are defined in [GLOSSARY.md](GLOSSARY.md).
+Design decisions are in [docs/adr](docs/adr).
 
-| Variant | Framework | Concurrency model | Server |
-|---|---|---|---|
-| `fastapi-eventloop` | FastAPI | event loop | Uvicorn, 2 workers |
-| `fastapi-threads` | FastAPI | threads | Uvicorn, 2 workers × 40 threads (Starlette's default pool) |
-| `django-eventloop` | Django + Ninja | event loop | Uvicorn (ASGI), 2 workers |
-| `django-threads` | Django + Ninja | threads | Gunicorn gthread, 2 workers × 40 threads |
-| `flask-threads` | Flask | threads | Gunicorn gthread, 2 workers × 40 threads |
-| `flask-gevent` | Flask | greenlets | Gunicorn gevent, 2 workers × 1,000 connections |
+## Variants Compared
 
-Each gets 2 CPUs. All satisfy [contract/openapi.yaml](contract/openapi.yaml) and call the same seeded Mock LLM, whose delays are log-normal (median 800 ms, p99 6 s, capped at 15 s).
+| # | Variant | Framework | Concurrency model | Server |
+|---|---------|-----------|-------------------|--------|
+| 1 | `fastapi-eventloop` | FastAPI | event loop | Uvicorn, 2 workers |
+| 2 | `fastapi-threads` | FastAPI | threads | Uvicorn, 2 workers × 40 threads (Starlette's default pool) |
+| 3 | `django-eventloop` | Django + Ninja | event loop | Uvicorn (ASGI), 2 workers |
+| 4 | `django-threads` | Django + Ninja | threads | Gunicorn gthread, 2 workers × 40 threads |
+| 5 | `flask-threads` | Flask | threads | Gunicorn gthread, 2 workers × 40 threads |
+| 6 | `flask-gevent` | Flask | greenlets | Gunicorn gevent, 2 workers × 1,000 connections |
 
-Two scenarios exist:
+All six satisfy [contract/openapi.yaml](contract/openapi.yaml) and call the same Mock LLM.
 
-- **Chat:** `POST /v1/chat` returns the whole answer at once.
-- **Streaming:** `GET /v1/chat/stream` relays the answer as server-sent events. The Mock LLM waits the same seeded delay before the first token, then sends 50 tokens 20 ms apart, so each stream stays open about 1 s longer than a chat request.
+## Evaluation Framework
 
-A run passes when p95 Added Latency is at most 250 ms and errors are at most 0.1%. For streaming, Added Latency is measured to the first token, and a stream only succeeds if every token and the final event arrive. Requests k6 could not start count as errors.
+For **every** Variant above, the benchmark runs three scenarios:
 
-## Run it
+- **Chat:** `POST /v1/chat` returns the whole answer at once. The Mock LLM waits a seeded,
+  log-normal delay (median 800 ms, p99 6 s, capped at 15 s), the same sequence for every Variant.
+- **Streaming:** `GET /v1/chat/stream` relays the answer as server-sent events. The Mock LLM waits
+  the same seeded delay before the first token, then sends 50 tokens 20 ms apart, so each stream
+  stays open about 1 s longer than a chat request.
+- **Instant:** the chat endpoint again, but the Mock LLM answers at once. With no waiting to hide
+  behind, this measures what each framework and server costs per request.
 
-Needs Docker with Compose, and Python 3.11+.
+Load comes from k6 at a **fixed arrival rate** (see
+[ADR 0001](docs/adr/0001-fixed-arrival-rate-and-added-latency.md)): a 30 s warm-up, then a 90 s
+measured window, at 25, 60, 150, 400 and 1,000 requests/s (250 to 4,000 for instant).
 
-```sh
-# Contract tests, for one Variant at a time
+A run **passes** when:
+
+- **p95 Added Latency** (time the backend adds on top of the Mock LLM's delay) is at most **250 ms**, and
+- **errors** are at most **0.1%**. Requests k6 could not start count as errors.
+
+For streaming, Added Latency is measured to the first token, and a stream only succeeds if every
+token and the final event arrive. A Variant's **Capacity** is the highest rate it passes.
+
+At the end, each run is saved as a JSON file and `bench/chart.py` draws one chart per scenario.
+
+## The Architecture
+
+```mermaid
+flowchart LR
+    k6["k6 load generator<br/>(fixed arrival rate)"] -->|"POST /v1/chat<br/>GET /v1/chat/stream"| app["Variant under test<br/>2 CPUs, 2 workers"]
+    app -->|"POST /v1/completions"| mock["Mock LLM (Go)<br/>seeded delay"]
+    runner["bench/run.py"] -.->|"starts one Variant at a time,<br/>samples CPU and memory"| app
+    runner -.->|"runs"| k6
+    k6 -.->|"JSON summary"| results[("results/")]
+```
+
+For each Variant and rate, `bench/run.py`:
+
+1. **Starts** the Mock LLM and that one Variant (every Variant answers to the network alias `app`,
+   so only one runs at a time).
+2. **Drives** load with k6 and samples the Variant's CPU and memory with `docker stats`.
+3. **Judges** the run against the pass rule and writes `results/<out>/<scenario>-<variant>-r<rate>-n<rep>.json`.
+
+Each request carries an `X-Request-Id`, which seeds the Mock LLM's delay. Every Variant therefore
+faces exactly the same sequence of slow and fast answers, and returns that delay so k6 can
+subtract it.
+
+## 🛠️ Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| **Language** | Python 3.14 (backends, runner), Go 1.24 (Mock LLM), JavaScript (k6 scripts) |
+| **Frameworks** | FastAPI, Django + Django Ninja, Flask |
+| **Servers** | Uvicorn (ASGI), Gunicorn (gthread and gevent workers) |
+| **HTTP client to the LLM** | `httpx`, with the `httpx-aiohttp` transport for event loop Variants ([ADR 0003](docs/adr/0003-aiohttp-transport-for-async-variants.md)) |
+| **Validation** | Pydantic (FastAPI, Flask), Ninja Schemas (Django) |
+| **Load generation** | k6 2.4.0 + `xk6-sse` (patched) for streaming |
+| **Containers** | Docker Compose, with CPU limits per Variant |
+| **Contract tests** | `pytest` + `jsonschema` against [contract/openapi.yaml](contract/openapi.yaml) |
+| **Charts** | `matplotlib` |
+
+## Requirements
+
+- **Docker** with Compose. On macOS, Colima with 6 CPUs and 6 GB works.
+- **Python 3.11+** on the host, for the runner and charts.
+- No API keys and no GPU: the LLM is a mock, so runs are free and repeatable.
+
+### Pinned core dependencies
+
+Each backend pins its direct dependencies in `apps/*/requirements.in` and the full set in
+`requirements.txt`. Container images are pinned by digest.
+
+```
+fastapi==0.168.3
+django==6.1.4
+django-ninja==1.8.0
+flask==3.1.3
+uvicorn[standard]==0.58.0
+gunicorn[gevent]==27.0.1
+gevent==26.9.0
+httpx==0.29.0
+httpx-aiohttp==0.3.0
+aiohttp==3.14.5
+pydantic==2.14.4
+```
+
+## Setup
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r bench/requirements.txt
+```
+
+Docker builds everything else on first run.
+
+## Usage
+
+```bash
+# Check the load generator and Mock LLM alone first
+python3 bench/run.py --variants mock --rates 1000
+python3 bench/run.py --scenario stream --variants mock --rates 1000
+python3 bench/run.py --scenario instant --variants mock --rates 4000
+
+# Benchmark all six Variants (about 2.5 minutes per Variant and rate)
+python3 bench/run.py --variants fastapi-eventloop fastapi-threads django-eventloop django-threads flask-threads flask-gevent
+python3 bench/run.py --scenario stream --variants fastapi-eventloop fastapi-threads django-eventloop django-threads flask-threads flask-gevent
+python3 bench/run.py --scenario instant --variants fastapi-eventloop fastapi-threads django-eventloop django-threads flask-threads flask-gevent
+
+# Charts, one per scenario
+.venv/bin/python bench/chart.py results/dev
+```
+
+Each run prints one line:
+
+```
+instant fastapi-eventloop      250/s rep 1  added p95 3.3 ms  errors 0.00%  dropped 0  peak CPU 48.96%  PASS
+```
+
+## Configuration
+
+`bench/run.py` options:
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--scenario` | `chat` | `chat`, `stream` or `instant` |
+| `--variants` | (required) | Variants to run, or `mock` to calibrate |
+| `--rates` | depends on scenario | Arrival rates in requests/s |
+| `--reps` | `1` | Repetitions of every Variant and rate |
+| `--warmup` / `--measure` | `30` / `90` | Seconds of warm-up and measured load |
+| `--out` | `dev` | Folder under `results/` |
+
+Environment variables read by Docker Compose:
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `THREADS` | `40` | Threads per worker for thread Variants |
+| `DELAY_MEDIAN_MS` / `DELAY_P99_MS` / `DELAY_CAP_MS` | `800` / `6000` / `15000` | Mock LLM delay distribution (instant sets the median to 0) |
+| `STREAM_TOKENS` / `TOKEN_INTERVAL_MS` | `50` / `20` | Tokens per stream and the gap between them |
+
+## Project Structure
+
+```
+api-benchmark/
+├── apps/
+│   ├── fastapi_app/          # main.py (event loop), threads.py (threads)
+│   ├── django_app/           # benchsite/: urls_async.py, urls_threads.py, common.py
+│   └── flask_app/            # app.py (served by gthread or gevent workers)
+├── mock_llm/                 # Go Mock LLM with seeded delays and streaming
+├── contract/                 # openapi.yaml + contract tests every Variant must pass
+├── load/                     # k6 scripts (chat.js, stream.js) + Dockerfile for k6 with xk6-sse
+├── bench/
+│   ├── run.py                # starts Variants, drives k6, judges and saves runs
+│   └── chart.py              # one chart per scenario
+├── testdata/documents.json   # small in-memory document set for retrieval
+├── docs/adr/                 # design decisions
+├── results/                  # run output (not committed)
+├── compose.yaml
+└── GLOSSARY.md
+```
+
+## Contract Tests
+
+Every Variant must pass the same 20 tests before it is benchmarked: response shapes, validation
+errors (422), upstream failures (502), request id forwarding and streaming. Run them against one
+Variant at a time:
+
+```bash
 docker compose --profile '*' up -d --build flask-threads
 docker compose --profile test run --rm --no-deps contract-tests
 docker compose --profile '*' down
-
-# Benchmark (about 2.5 minutes per Variant and rate)
-python3 bench/run.py --variants mock --rates 1000    # check the load generator first
-python3 bench/run.py --variants fastapi-eventloop fastapi-threads django-eventloop django-threads flask-threads flask-gevent
-python3 bench/run.py --scenario stream --variants mock --rates 1000
-python3 bench/run.py --scenario stream --variants fastapi-eventloop fastapi-threads django-eventloop django-threads flask-threads flask-gevent
-
-# Chart
-python3 -m venv .venv && .venv/bin/pip install -r bench/requirements.txt
-.venv/bin/python bench/chart.py results/dev    # one chart per scenario
 ```
 
-## Deliberate settings
+The Mock LLM has its own Go tests: `cd mock_llm && go test ./...`.
 
-- **Two processes for everyone.** Gunicorn's docs suggest 2 × cores + 1; equal counts keep the concurrency model as the main difference.
+## Deliberate Settings
+
+- **Two processes for everyone.** Gunicorn's docs suggest 2 × cores + 1; equal counts keep the
+  concurrency model as the main difference.
 - **40 threads per worker**, matching FastAPI's default thread pool. Set `THREADS` to change it.
 - **1,000 `httpx` connections per worker.** The default of 100 would silently throttle event loop Variants.
 - **1,000 gevent connections per worker**, Gunicorn's default for greenlet workers.
-- **A patched `xk6-sse`.** Version 0.2.0 does not work with k6 2.4.0 as released; [load/Dockerfile](load/Dockerfile) applies a one-line fix at build time. It also opens a new connection per stream, so the k6 container gets a wider port range.
-- **75 s keep-alive for `flask-gevent`.** With Gunicorn's 2 s default, the server sometimes closed a connection just as k6 reused it, causing about 0.1% errors even at 25 requests/s.
-- **Django runs without a database, sessions or admin.** Only the security and common middleware are on, because the benchmark only needs routing.
+- **A patched `xk6-sse`.** Version 0.2.0 does not work with k6 2.4.0 as released;
+  [load/Dockerfile](load/Dockerfile) applies a one-line fix at build time. It also opens a new
+  connection per stream, so the k6 container gets a wider port range.
+- **75 s keep-alive for `flask-gevent`.** With Gunicorn's 2 s default, the server sometimes closed
+  a connection just as k6 reused it, causing about 0.1% errors even at 25 requests/s.
+- **Django runs without a database, sessions or admin.** Only the security and common middleware
+  are on, because the benchmark only needs routing.
 
-## Finding: the default HTTP client is the bottleneck
+## Finding: the Default HTTP Client Is the Bottleneck
 
-With plain `httpx`, `fastapi-eventloop` uses both CPUs and fails at 150 requests/s because httpx's connection pool rescans every open connection on each request. The app now uses the `httpx-aiohttp` transport, which keeps the `httpx` API (see [ADR 0003](docs/adr/0003-aiohttp-transport-for-async-variants.md)).
+With plain `httpx`, `fastapi-eventloop` uses both CPUs and fails at 150 requests/s because httpx's
+connection pool rescans every open connection on each request. The app now uses the
+`httpx-aiohttp` transport, which keeps the `httpx` API (see
+[ADR 0003](docs/adr/0003-aiohttp-transport-for-async-variants.md)).
 
-## Not tested
+## Outputs / Results
 
-Databases, real retrieval (documents are a small in-memory list), parallel LLM calls, MCP, Django REST Framework and Granian.
+Each run writes a JSON file with the expected, succeeded and dropped requests, error rate,
+Added Latency percentiles (median, p95, p99, max), peak CPU and memory. `bench/chart.py` turns a
+folder of runs into `chart-chat.png`, `chart-stream.png` and `chart-instant.png`: p95 Added Latency
+and error rate against arrival rate, one line per Variant.
 
-## AI assistance
+Charts will appear here after the first Published Run. Development runs on a laptop are
+labelled "not for quoting".
+
+## Not Tested
+
+Databases, real retrieval (documents are a small in-memory list), parallel LLM calls, MCP,
+Django REST Framework and Granian.
+
+## AI Assistance
 
 The code was written with Claude Code. The hypothesis, methodology and conclusions are the author's.
+
+## Author
+
+**Marcos Oliveira** — [LinkedIn](https://www.linkedin.com/in/mfilho1/) | [GitHub](https://github.com/MAOFILHO)
