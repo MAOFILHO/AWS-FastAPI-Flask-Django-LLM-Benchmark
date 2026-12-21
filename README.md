@@ -242,8 +242,10 @@ Cost guards:
 - **Budget alert.** `cloud/aws.sh budget` creates an AWS budget of $25/month that emails at 80% and 100%,
   counting credits as spending.
 - **One command to clean up.** `cloud/aws.sh down` deletes the whole stack.
-- **No half-built runs.** A failed image build is retried once; if it fails again, everything is
-  deleted instead of starting a run that can't work.
+- **No half-built runs.** If anything fails between creating the machines and starting the
+  benchmark (including Ctrl-C or closing the terminal), everything is deleted at once instead of
+  waiting for self-destruct.
+  A failed image build is retried once first, since downloads can fail briefly.
 
 ```bash
 brew install awscli && aws configure            # or: aws sso login

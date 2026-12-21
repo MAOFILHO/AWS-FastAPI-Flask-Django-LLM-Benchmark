@@ -115,7 +115,7 @@ pick_subnet() {
   die "no default subnet in $AWS_REGION offers both $APP_TYPE and $LOAD_TYPE"
 }
 
-build_images() {  # build on both machines; retry once (downloads can fail briefly), then delete everything
+build_images() {  # build on both machines; retry once, since downloads can fail briefly
   local attempt app_pid load_pid ok
   for attempt in 1 2; do
     on app "cd bench && docker compose --profile '*' build --quiet fastapi-eventloop fastapi-threads django-eventloop django-threads flask-threads flask-gevent" &
@@ -128,8 +128,7 @@ build_images() {  # build on both machines; retry once (downloads can fail brief
     [ "$ok" = 1 ] && return 0
     [ "$attempt" = 1 ] && { say "an image build failed; retrying once in 30 seconds"; sleep 30; }
   done
-  cmd_down
-  die "image build failed twice; everything was deleted"
+  die "image build failed twice"
 }
 
 wait_ready() {  # wait_ready app|load
@@ -141,6 +140,21 @@ wait_ready() {  # wait_ready app|load
     sleep 5
   done
   die "$1 machine never accepted SSH"
+}
+
+delete_on_setup_failure() {  # trap, armed only between stack creation and benchmark launch
+  local code=$?
+  code=${1:-$code}
+  [ "$code" = 0 ] && code=1  # any exit while armed is a failure (on SIGHUP, $? can still be 0)
+  trap - EXIT INT TERM HUP
+  echo "error: setup failed; deleting the machines so they stop costing money" >&2 || true
+  if cmd_down_stack; then
+    rm -rf "$STATE"
+    echo "error: everything was deleted" >&2 || true
+  else
+    echo "error: deleting failed; run 'cloud/aws.sh down'" >&2 || true
+  fi
+  exit "$code"
 }
 
 cmd_run() {
@@ -191,11 +205,16 @@ EOF
   ssh_cidr="$(curl -fsS https://checkip.amazonaws.com | tr -d '[:space:]')/32"
   say "creating the stack (about 3 minutes)"
   printf '%s\t%s\t%s\t%s\n' "$run_id" "$size" "$cost" "$*" >> "$LEDGER"
+  # exit codes are 128 + signal number
+  trap delete_on_setup_failure EXIT
+  trap 'delete_on_setup_failure 129' HUP
+  trap 'delete_on_setup_failure 130' INT
+  trap 'delete_on_setup_failure 143' TERM
   aws cloudformation deploy --stack-name "$STACK" --template-file cloud/stack.yaml \
     --tags Project=$STACK "RunId=$run_id" \
     --parameter-overrides AppInstanceType="$APP_TYPE" LoadInstanceType="$LOAD_TYPE" SelfDestructMinutes="$cap" \
       SshCidr="$ssh_cidr" VpcId="$VPC_ID" SubnetId="$SUBNET_ID" \
-    || { cmd_down_stack; die "stack creation failed; everything was deleted"; }
+    || die "stack creation failed"
 
   APP_PUBLIC=$(stack_output AppPublicIp); LOAD_PUBLIC=$(stack_output LoadPublicIp)
   local app_private load_private
@@ -228,6 +247,7 @@ EOF
   printf 'cd ~/bench && exec python3 bench/run.py %s > run.log 2>&1\n' "$(printf '%q ' "${args[@]}")" \
     | on load "cat > bench/start.sh"
   on load "setsid nohup bash bench/start.sh > /dev/null 2>&1 < /dev/null &"
+  trap - EXIT INT TERM HUP  # the benchmark is running: from here, self-destruct and 'down' take over
   say "benchmark started: results will be in results/$out"
   say "check progress with 'cloud/aws.sh status'; machines self-destruct after $cap minutes"
 }
@@ -261,9 +281,9 @@ cmd_wait() {
   cmd_down
 }
 
-cmd_down_stack() {
-  aws cloudformation delete-stack --stack-name "$STACK"
-  aws cloudformation wait stack-delete-complete --stack-name "$STACK"
+cmd_down_stack() {  # chained with &&, since callers may run it where set -e is off
+  aws cloudformation delete-stack --stack-name "$STACK" \
+    && aws cloudformation wait stack-delete-complete --stack-name "$STACK"
 }
 
 cmd_down() {
