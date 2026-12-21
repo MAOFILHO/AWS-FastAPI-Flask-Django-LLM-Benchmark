@@ -47,8 +47,57 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
               example: {detail: upstream error}
+  /v1/chat/stream:
+    get:
+      description: >
+        Streams the answer as server-sent events. Each token is a default event whose data is a
+        Token. A final event named "done" carries a StreamDone. Validation and upstream failures
+        that happen before the first token are plain JSON errors, as for /v1/chat.
+      parameters:
+        - name: message
+          in: query
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 4000}
+        - name: X-Request-Id
+          in: header
+          required: false
+          description: Forwarded to the Mock LLM, which derives the time to first token from it.
+          schema: {type: string}
+      responses:
+        "200":
+          description: Token events, then one "done" event
+          content:
+            text/event-stream:
+              schema: {type: string}
+        "422":
+          description: Missing message, or one that fails validation
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              example: {detail: invalid request}
+        "502":
+          description: The LLM failed before the first token
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              example: {detail: upstream error}
 components:
   schemas:
+    Token:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token: {type: string}
+    StreamDone:
+      type: object
+      additionalProperties: false
+      required: [sources, llm_delay_ms]
+      properties:
+        sources: {$ref: "#/components/schemas/ChatResponse/properties/sources"}
+        llm_delay_ms:
+          description: The Mock LLM's deliberate time to first token, used to compute Added Latency.
+          type: number
     ChatRequest:
       type: object
       required: [message]

@@ -25,7 +25,7 @@ The stand-in for a model provider, which returns canned output with controlled t
 _Avoid_: Fake model, stub
 
 **Added Latency**:
-Total response time minus the time the Mock LLM deliberately took for that same request.
+Total response time minus the time the Mock LLM deliberately took for that same request. For a streamed answer, it is the time to the first token minus the Mock LLM's deliberate wait before that token.
 _Avoid_: Latency (unqualified), overhead
 
 **Capacity**:

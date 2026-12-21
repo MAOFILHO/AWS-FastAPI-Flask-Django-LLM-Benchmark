@@ -23,6 +23,10 @@ class ChatResponse(Schema):
     llm_delay_ms: float
 
 
+def sse(data: dict, event: str | None = None) -> str:
+    return (f"event: {event}\n" if event else "") + f"data: {json.dumps(data)}\n\n"
+
+
 def retrieve(message: str) -> list[tuple[str, str]]:
     words = set(re.findall(r"\w+", message.lower()))
     ranked = sorted(DOCUMENTS, key=lambda doc: len(words & doc[2]), reverse=True)

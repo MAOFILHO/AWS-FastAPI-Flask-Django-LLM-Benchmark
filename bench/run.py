@@ -1,6 +1,7 @@
 """Run Variants at fixed arrival rates and save one JSON file per run.
 
     python3 bench/run.py --variants fastapi-eventloop flask-threads --rates 25 60 150
+    python3 bench/run.py --scenario stream --variants fastapi-eventloop
     python3 bench/run.py --variants mock --rates 1000      # calibrate load generator + mock
 """
 
@@ -55,7 +56,7 @@ def sample_stats(container, stop, samples):
 
 def run(variant, rate, rep, args, out_dir):
     start(variant)
-    name = f"{variant}-r{rate}-n{rep}.json"
+    name = f"{args.scenario}-{variant}-r{rate}-n{rep}.json"
     container = compose("ps", "-q", "mock-llm" if variant == "mock" else variant)
     stop, samples = threading.Event(), []
     sampler = threading.Thread(target=sample_stats, args=(container, stop, samples))
@@ -65,7 +66,7 @@ def run(variant, rate, rep, args, out_dir):
            "OUT": f"/results/{out_dir.relative_to(ROOT / 'results')}/{name}"}
     try:
         compose("run", "--rm", "--no-deps", "-T", "k6", "run", "--quiet",
-                *(x for k, v in env.items() for x in ("-e", f"{k}={v}")), "/load/chat.js")
+                *(x for k, v in env.items() for x in ("-e", f"{k}={v}")), f"/load/{args.scenario}.js")
     finally:
         stop.set()
         sampler.join()
@@ -82,13 +83,14 @@ def run(variant, rate, rep, args, out_dir):
         finished_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
     )
     path.write_text(json.dumps(result, indent=2) + "\n")
-    print(f"{variant:20} {rate:>5}/s rep {rep}  added p95 {p95 if p95 is None else round(p95, 1)} ms  "
+    print(f"{args.scenario:6} {variant:20} {rate:>5}/s rep {rep}  added p95 {p95 if p95 is None else round(p95, 1)} ms  "
           f"errors {result['error_rate']:.2%}  dropped {result['dropped']}  peak CPU {result['peak_cpu_percent']}%  "
           f"{'PASS' if result['passed'] else 'FAIL'}", flush=True)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--scenario", choices=["chat", "stream"], default="chat")
     p.add_argument("--variants", nargs="+", required=True)
     p.add_argument("--rates", nargs="+", type=int, default=[25, 60, 150, 400, 1000])
     p.add_argument("--reps", type=int, default=1)

@@ -18,6 +18,8 @@ services:
       DELAY_MEDIAN_MS: ${DELAY_MEDIAN_MS:-800}
       DELAY_P99_MS: ${DELAY_P99_MS:-6000}
       DELAY_CAP_MS: ${DELAY_CAP_MS:-15000}
+      STREAM_TOKENS: ${STREAM_TOKENS:-50}
+      TOKEN_INTERVAL_MS: ${TOKEN_INTERVAL_MS:-20}
 
   fastapi-eventloop:
     <<: *variant
@@ -66,8 +68,13 @@ services:
 
   k6:
     profiles: [load]
-    image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+    build: load  # pinned k6 plus the xk6-sse extension
     ulimits: {nofile: 65536}
+    # xk6-sse opens a new connection per stream; at 1,000 streams/s the default port range
+    # runs out while closed connections wait in TIME_WAIT.
+    sysctls:
+      net.ipv4.ip_local_port_range: "1024 65535"
+      net.ipv4.tcp_tw_reuse: 1
     volumes: ["./load:/load:ro", "./results:/results"]
     user: "0"
 

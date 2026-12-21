@@ -6,9 +6,9 @@ from pathlib import Path
 from typing import Annotated
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 DOCUMENTS = [
@@ -47,6 +47,10 @@ async def invalid_request(request: Request, exc: RequestValidationError):
     return JSONResponse({"detail": "invalid request"}, status_code=422)
 
 
+def sse(data: dict, event: str | None = None) -> str:
+    return (f"event: {event}\n" if event else "") + f"data: {json.dumps(data)}\n\n"
+
+
 def retrieve(message: str) -> list[tuple[str, str]]:
     words = set(re.findall(r"\w+", message.lower()))
     ranked = sorted(DOCUMENTS, key=lambda doc: len(words & doc[2]), reverse=True)
@@ -81,3 +85,43 @@ def chat(
         sources=[doc_id for doc_id, _ in docs],
         llm_delay_ms=completion["delay_ms"],
     )
+
+
+@app.get("/v1/chat/stream")
+def chat_stream(
+    message: Annotated[str, Query(min_length=1, max_length=4000)],
+    request: Request,
+    x_request_id: Annotated[str, Header()] = "",
+) -> StreamingResponse:
+    docs = retrieve(message)
+    context = "\n".join(text for _, text in docs)
+    llm = request.app.state.llm
+    upstream_request = llm.build_request(
+        "POST",
+        "/v1/completions",
+        json={"prompt": f"{context}\n\n{message}", "stream": True},
+        headers={"X-Request-Id": x_request_id},
+    )
+    try:
+        upstream = llm.send(upstream_request, stream=True)
+    except httpx.HTTPError:
+        raise HTTPException(502, "upstream error")
+    if upstream.is_error:
+        upstream.close()
+        raise HTTPException(502, "upstream error")
+
+    def events():
+        try:
+            for line in upstream.iter_lines():
+                if not line.startswith("data: "):
+                    continue
+                data = json.loads(line[6:])
+                if "token" in data:
+                    yield sse({"token": data["token"]})
+                elif data.get("done"):
+                    sources = [doc_id for doc_id, _ in docs]
+                    yield sse({"sources": sources, "llm_delay_ms": data["delay_ms"]}, "done")
+        finally:
+            upstream.close()
+
+    return StreamingResponse(events(), media_type="text/event-stream")

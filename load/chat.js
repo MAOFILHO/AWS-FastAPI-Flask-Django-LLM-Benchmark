@@ -63,6 +63,7 @@ export function handleSummary(data) {
   const expected = count('chat_started') + dropped;
   return {
     [__ENV.OUT]: JSON.stringify({
+      scenario: 'chat',
       rate,
       rep: Number(__ENV.REP),
       warmup_s: warmup,
