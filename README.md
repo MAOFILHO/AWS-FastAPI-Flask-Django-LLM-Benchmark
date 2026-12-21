@@ -87,6 +87,7 @@ subtract it.
 | **Containers** | Docker Compose, with CPU limits per Variant |
 | **Contract tests** | `pytest` + `jsonschema` against [contract/openapi.yaml](contract/openapi.yaml) |
 | **Charts** | `matplotlib` |
+| **CI** | GitHub Actions (`checks.yml`) |
 
 ## Requirements
 
@@ -178,9 +179,11 @@ api-benchmark/
 ├── load/                     # k6 scripts (chat.js, stream.js) + Dockerfile for k6 with xk6-sse
 ├── bench/
 │   ├── run.py                # starts Variants, drives k6, judges and saves runs
+│   ├── contract.sh           # contract tests against one or more Variants
 │   └── chart.py              # one chart per scenario
 ├── testdata/documents.json   # small in-memory document set for retrieval
 ├── docs/adr/                 # design decisions
+├── .github/workflows/        # CI: checks.yml
 ├── results/                  # run output (not committed)
 ├── compose.yaml
 └── GLOSSARY.md
@@ -193,12 +196,21 @@ errors (422), upstream failures (502), request id forwarding and streaming. Run 
 Variant at a time:
 
 ```bash
-docker compose --profile '*' up -d --build flask-threads
-docker compose --profile test run --rm --no-deps contract-tests
-docker compose --profile '*' down
+bench/contract.sh flask-threads                 # one Variant
+bench/contract.sh fastapi-eventloop fastapi-threads django-eventloop django-threads flask-threads flask-gevent
 ```
 
 The Mock LLM has its own Go tests: `cd mock_llm && go test ./...`.
+
+### CI workflow (`.github/workflows/checks.yml`)
+
+Runs on every push and pull request, on GitHub's free runners:
+
+- **`mock-llm`**: `gofmt`, `go vet` and `go test` for the Mock LLM.
+- **`contract`**: the 20 contract tests against each of the six Variants, in parallel.
+- **`load-image`**: builds the k6 image, so a broken `xk6-sse` patch fails early.
+
+CI checks correctness only. Benchmarks need dedicated, quiet machines, so they are never run in CI.
 
 ## Deliberate Settings
 
