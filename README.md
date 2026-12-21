@@ -187,7 +187,8 @@ api-benchmark/
 ├── testdata/documents.json   # small in-memory document set for retrieval
 ├── cloud/
 │   ├── stack.yaml            # CloudFormation: two machines, firewall, SSH key
-│   └── aws.sh                # create, run, fetch results, delete
+│   ├── aws.sh                # create, run, fetch results, delete
+│   └── aws_test.sh           # tests for aws.sh that need no AWS account
 ├── compose.cloud.yaml        # publishes ports between the two cloud machines
 ├── docs/adr/                 # design decisions
 ├── .github/workflows/        # CI: checks.yml
@@ -214,6 +215,7 @@ The Mock LLM has its own Go tests: `cd mock_llm && go test ./...`.
 Runs on every push and pull request, on GitHub's free runners:
 
 - **`mock-llm`**: `gofmt`, `go vet` and `go test` for the Mock LLM.
+- **`cloud-scripts`**: `shellcheck` and `cloud/aws_test.sh` for the cloud scripts (no AWS account needed).
 - **`contract`**: the 20 contract tests against each of the six Variants, in parallel.
 - **`load-image`**: builds the k6 image, so a broken `xk6-sse` patch fails early.
 
@@ -240,6 +242,8 @@ Cost guards:
 - **Budget alert.** `cloud/aws.sh budget` creates an AWS budget of $25/month that emails at 80% and 100%,
   counting credits as spending.
 - **One command to clean up.** `cloud/aws.sh down` deletes the whole stack.
+- **No half-built runs.** A failed image build is retried once; if it fails again, everything is
+  deleted instead of starting a run that can't work.
 
 ```bash
 brew install awscli && aws configure            # or: aws sso login

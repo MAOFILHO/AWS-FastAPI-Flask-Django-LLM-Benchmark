@@ -115,6 +115,23 @@ pick_subnet() {
   die "no default subnet in $AWS_REGION offers both $APP_TYPE and $LOAD_TYPE"
 }
 
+build_images() {  # build on both machines; retry once (downloads can fail briefly), then delete everything
+  local attempt app_pid load_pid ok
+  for attempt in 1 2; do
+    on app "cd bench && docker compose --profile '*' build --quiet fastapi-eventloop fastapi-threads django-eventloop django-threads flask-threads flask-gevent" &
+    app_pid=$!
+    on load "cd bench && docker compose --profile '*' build --quiet mock-llm k6" &
+    load_pid=$!
+    ok=1
+    wait "$app_pid" || ok=0
+    wait "$load_pid" || ok=0
+    [ "$ok" = 1 ] && return 0
+    [ "$attempt" = 1 ] && { say "an image build failed; retrying once in 30 seconds"; sleep 30; }
+  done
+  cmd_down
+  die "image build failed twice; everything was deleted"
+}
+
 wait_ready() {  # wait_ready app|load
   for _ in $(seq 60); do
     if on "$1" true 2>/dev/null; then
@@ -202,9 +219,7 @@ EOF
     git archive --format=tar HEAD | on $role "mkdir -p bench && tar -x -C bench && echo $(git rev-parse HEAD) > bench/COMMIT"
   done
   on load "mkdir -p .ssh && cat > $APP_KEY && chmod 600 $APP_KEY" < "$STATE/key.pem"
-  on app "cd bench && docker compose --profile '*' build --quiet fastapi-eventloop fastapi-threads django-eventloop django-threads flask-threads flask-gevent" &
-  on load "cd bench && docker compose --profile '*' build --quiet mock-llm k6" &
-  wait
+  build_images
 
   local app_ssh="ssh -i $APP_KEY -o StrictHostKeyChecking=accept-new -o ControlMaster=auto -o ControlPath=/tmp/cm-%C -o ControlPersist=30m ubuntu@$app_private"
   local args=("$@" --out "$out" --app-ssh "$app_ssh" --app-url "http://$app_private:8000"
