@@ -46,6 +46,10 @@ on() {  # on app|load COMMAND
   # shellcheck disable=SC2046,SC2029  # word splitting and client-side expansion are intended
   ssh $(ssh_opts) "ubuntu@$ip" "$@"
 }
+APP_KEY=/home/ubuntu/.ssh/app_key  # on the load machine; absolute because run.py starts in ~/bench
+bench_running() {  # the [b] keeps pgrep from matching the remote shell that runs this very command
+  on load "pgrep -f '[b]ench/run.py' > /dev/null"
+}
 
 load_state() {
   [ -f "$STATE/run.env" ] || die "no cloud run in progress ($STATE/run.env is missing)"
@@ -197,12 +201,12 @@ EOF
   for role in app load; do
     git archive --format=tar HEAD | on $role "mkdir -p bench && tar -x -C bench && echo $(git rev-parse HEAD) > bench/COMMIT"
   done
-  on load "mkdir -p .ssh && cat > .ssh/app_key && chmod 600 .ssh/app_key" < "$STATE/key.pem"
+  on load "mkdir -p .ssh && cat > $APP_KEY && chmod 600 $APP_KEY" < "$STATE/key.pem"
   on app "cd bench && docker compose --profile '*' build --quiet fastapi-eventloop fastapi-threads django-eventloop django-threads flask-threads flask-gevent" &
   on load "cd bench && docker compose --profile '*' build --quiet mock-llm k6" &
   wait
 
-  local app_ssh="ssh -i .ssh/app_key -o StrictHostKeyChecking=accept-new -o ControlMaster=auto -o ControlPath=/tmp/cm-%C -o ControlPersist=30m ubuntu@$app_private"
+  local app_ssh="ssh -i $APP_KEY -o StrictHostKeyChecking=accept-new -o ControlMaster=auto -o ControlPath=/tmp/cm-%C -o ControlPersist=30m ubuntu@$app_private"
   local args=("$@" --out "$out" --app-ssh "$app_ssh" --app-url "http://$app_private:8000"
     --llm-url "http://$load_private:9000" --host-info "aws $AWS_REGION app=$APP_TYPE load=$LOAD_TYPE")
   [ "$size" = published ] && args+=(--published)
@@ -215,7 +219,8 @@ EOF
 
 cmd_status() {
   load_state
-  on load "tail -n 15 bench/run.log 2>/dev/null; pgrep -f bench/run.py > /dev/null && echo RUNNING || echo FINISHED"
+  on load "tail -n 15 bench/run.log 2>/dev/null"
+  if bench_running; then echo RUNNING; else echo FINISHED; fi
   echo "self-destruct in $(( (ENDS_AT - $(date +%s)) / 60 )) minutes"
 }
 
@@ -231,7 +236,10 @@ cmd_fetch() {
 
 cmd_wait() {
   load_state
-  until on load "! pgrep -f bench/run.py > /dev/null" 2>/dev/null; do
+  local code
+  while :; do
+    code=0; bench_running 2>/dev/null || code=$?
+    [ "$code" = 1 ] && break  # 1 = runner gone; ssh failures (255) count as still running
     [ "$(date +%s)" -lt "$ENDS_AT" ] || break
     sleep 300
   done
