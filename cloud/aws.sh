@@ -98,6 +98,7 @@ pick_subnet() {
     --filters "Name=instance-type,Values=$APP_TYPE" --query 'InstanceTypeOfferings[].Location' --output text)
   zones_load=$(aws ec2 describe-instance-type-offerings --location-type availability-zone \
     --filters "Name=instance-type,Values=$LOAD_TYPE" --query 'InstanceTypeOfferings[].Location' --output text)
+  zones_load=$(printf "%s" "$zones_load" | tr -s "[:space:]" " ")
   for zone in $zones_app; do
     case " $zones_load " in *" $zone "*) ;; *) continue ;; esac
     SUBNET_ID=$(aws ec2 describe-subnets --filters Name=default-for-az,Values=true "Name=availability-zone,Values=$zone" \
