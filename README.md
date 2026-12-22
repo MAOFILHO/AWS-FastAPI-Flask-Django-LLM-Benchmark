@@ -236,7 +236,8 @@ AWS-FastAPI-Flask-Django-LLM-Benchmark/
 ├── .github/workflows/        # CI: checks.yml
 ├── results/                  # run output (only Published Runs are committed)
 ├── compose.yaml
-└── GLOSSARY.md
+├── GLOSSARY.md
+└── LICENSE
 ```
 
 ## Contract Tests
@@ -351,3 +352,7 @@ The code was written with Claude Code. The hypothesis, methodology and conclusio
 ## Author
 
 **Marcos Oliveira** — [LinkedIn](https://www.linkedin.com/in/mfilho1/) | [GitHub](https://github.com/MAOFILHO)
+
+## License
+
+[MIT](LICENSE)
