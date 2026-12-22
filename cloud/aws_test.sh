@@ -15,7 +15,7 @@ check() {  # check NAME EXPECTED ACTUAL
 # build_images scenario: the build on MACHINE (app|load) fails the first N times; prints what happened.
 build_scenario() {
   local machine=$1 failures_wanted=$2
-  # shellcheck disable=SC2329  # the stubs are called by build_images
+  # shellcheck disable=SC2329,SC2317  # the stubs are called by build_images (SC2317 on shellcheck <0.10)
   (
     die() { echo "die"; exit 1; }
     say() { :; }
@@ -42,7 +42,7 @@ done
 # cmd_run scenario: AWS, the network and both machines are stubs; the step named in $1 fails.
 # Prints the exit code, whether the stack was deleted, and whether local run state is left.
 run_scenario() {
-  # shellcheck disable=SC2329,SC2034  # the stubs and settings are used by cmd_run
+  # shellcheck disable=SC2329,SC2317,SC2034  # the stubs and settings are used by cmd_run (SC2317 on shellcheck <0.10)
   (
     fail=$1  # not local: the exit trap runs after function locals are gone
     tmp=$(mktemp -d)
