@@ -1,0 +1,31 @@
+{
+  "scenario": "instant",
+  "rate": 250,
+  "rep": 3,
+  "warmup_s": 30,
+  "measure_s": 90,
+  "expected": 22501,
+  "succeeded": 22501,
+  "dropped": 0,
+  "error_rate": 0,
+  "added_latency_ms": {
+    "max": 42.574048000000005,
+    "med": 2.820983,
+    "p(95)": 3.40884,
+    "p(99)": 4.738186
+  },
+  "total_latency_ms": {
+    "p(95)": 3.40884,
+    "p(99)": 4.738186,
+    "max": 42.574048000000005,
+    "med": 2.820983
+  },
+  "variant": "django-eventloop",
+  "passed": true,
+  "peak_cpu_percent": 77.62,
+  "last_memory": "154.9MiB",
+  "host": "aws us-east-1 app=c7g.xlarge load=c7g.2xlarge",
+  "commit": "385846f20bfb302fd0ca420e74044902c213b6a7",
+  "published": true,
+  "finished_at": "2026-12-22T00:56:06+00:00"
+}

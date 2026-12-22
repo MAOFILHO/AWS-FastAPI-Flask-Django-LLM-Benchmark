@@ -7,8 +7,7 @@ This project compares **6 backend Variants** (3 frameworks × their concurrency 
 the **same API contract, the same seeded Mock LLM and the same load**, judging every Variant
 by one pass rule. Each Variant gets the same resources: 2 CPUs and 2 worker processes.
 
-> **Status: in development.** All six Variants and all three scenarios (chat, streaming and
-> instant) exist. There are no Published Runs yet, so no numbers here should be quoted.
+> **Status: first Published Run complete** (21 Dec 2026). See [Results](#results).
 
 Terms such as Variant, Added Latency and Capacity are defined in [GLOSSARY.md](GLOSSARY.md).
 Design decisions are in [docs/adr](docs/adr).
@@ -25,6 +24,48 @@ Design decisions are in [docs/adr](docs/adr).
 | 6 | `flask-gevent` | Flask | greenlets | Gunicorn gevent, 2 workers × 1,000 connections |
 
 All six satisfy [contract/openapi.yaml](contract/openapi.yaml) and call the same Mock LLM.
+
+## Results
+
+**The concurrency model matters more than the framework.** When requests wait on the LLM, the
+three thread Variants hit the same low Capacity whichever framework they use. On chat, the event
+loop and greenlet Variants go 6–40× higher. When there is no waiting, the thread Variants catch up.
+
+Capacity in requests/s, as defined in [Evaluation Framework](#evaluation-framework), with each
+rate run 3 times and counted as passed when at least 2 of the 3 runs pass.
+
+| Variant | Chat (waits on LLM) | Streaming | Instant (no waiting) |
+|---------|--------------------:|----------:|---------------------:|
+| `fastapi-eventloop` | **1000** | **150** | **1000** |
+| `django-eventloop` | 400 | **150** | 500 |
+| `flask-gevent` | 150 | 60 | 250 |
+| `fastapi-threads` | 25 | 25 | 500 |
+| `django-threads` | 25 | 25 | 500 |
+| `flask-threads` | 25 | 25 | 500 |
+
+Tested rates: 25, 60, 150, 400 and 1000 requests/s for chat and streaming; 250, 500, 1000, 2000
+and 4000 for instant. 1000 is the highest chat rate tested, so `fastapi-eventloop`'s real chat
+Capacity may be higher.
+
+- **Waiting is where the thread Variants fail.** 2 workers × 40 threads hold at most 80 requests
+  at once, and a chat request waits on the Mock LLM for about 1.2 s on average. At 60 requests/s
+  about 70 requests are waiting at any moment, so bursts fill every thread and requests queue,
+  while CPU stays below 30%.
+- **Without waiting, the thread Variants catch up.** On instant answers all three reach
+  500 requests/s, level with `django-eventloop`; only `fastapi-eventloop` goes further.
+- **For the event loop Variants, streaming is limited by CPU.** At 400 requests/s both use both
+  CPUs (about 200%, where 100% is one CPU), as does `flask-gevent` at 150, so more streams need
+  more CPU, not a different concurrency model. The Django and Flask thread Variants fail
+  streaming at about 50% CPU, for the same reason they fail chat.
+
+![Chat](results/cloud-published-20261221-151451/chart-chat.png)
+![Streaming](results/cloud-published-20261221-151451/chart-stream.png)
+![Instant](results/cloud-published-20261221-151451/chart-instant.png)
+
+**Run details.** AWS us-east-1: the Variants on a c7g.xlarge, k6 and the Mock LLM on a separate
+c7g.2xlarge. 30 s warmup and 90 s measurement per run, 3 repetitions, 270 runs, commit `385846f`.
+Every run's JSON and the full log are in
+[results/cloud-published-20261221-151451](results/cloud-published-20261221-151451).
 
 ## Evaluation Framework
 
@@ -48,7 +89,8 @@ A run **passes** when:
 - **errors** are at most **0.1%**. Requests k6 could not start count as errors.
 
 For streaming, Added Latency is measured to the first token, and a stream only succeeds if every
-token and the final event arrive. A Variant's **Capacity** is the highest rate it passes.
+token and the final event arrive. A Variant's **Capacity** is the highest rate it passes; when a
+rate is repeated, it must pass in most repetitions.
 
 At the end, each run is saved as a JSON file and `bench/chart.py` draws one chart per scenario.
 
@@ -192,7 +234,7 @@ api-benchmark/
 ├── compose.cloud.yaml        # publishes ports between the two cloud machines
 ├── docs/adr/                 # design decisions
 ├── .github/workflows/        # CI: checks.yml
-├── results/                  # run output (not committed)
+├── results/                  # run output (only Published Runs are committed)
 ├── compose.yaml
 └── GLOSSARY.md
 ```
@@ -294,8 +336,8 @@ Added Latency percentiles (median, p95, p99, max), peak CPU and memory. `bench/c
 folder of runs into `chart-chat.png`, `chart-stream.png` and `chart-instant.png`: p95 Added Latency
 and error rate against arrival rate, one line per Variant.
 
-Charts will appear here after the first Published Run. Development runs on a laptop are
-labelled "not for quoting".
+The charts from the first Published Run are under [Results](#results). Development runs on a
+laptop are labelled "not for quoting".
 
 ## Not Tested
 

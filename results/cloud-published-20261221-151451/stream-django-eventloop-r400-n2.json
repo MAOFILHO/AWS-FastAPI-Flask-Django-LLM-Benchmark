@@ -1,0 +1,37 @@
+{
+  "scenario": "stream",
+  "rate": 400,
+  "rep": 2,
+  "warmup_s": 30,
+  "measure_s": 90,
+  "expected": 36001,
+  "succeeded": 20270,
+  "dropped": 9891,
+  "error_rate": 0.4369600844420989,
+  "added_latency_ms": {
+    "p(99)": 25996.491749999997,
+    "max": 28784.227,
+    "med": 9656.7055,
+    "p(95)": 20075.15224999999
+  },
+  "first_token_ms": {
+    "med": 10826.5,
+    "p(95)": 21231.949999999993,
+    "p(99)": 27192.48,
+    "max": 28992
+  },
+  "total_latency_ms": {
+    "med": 11804,
+    "p(95)": 22204.649999999998,
+    "p(99)": 28179.62,
+    "max": 29966
+  },
+  "variant": "django-eventloop",
+  "passed": false,
+  "peak_cpu_percent": 203.36,
+  "last_memory": "244.9MiB",
+  "host": "aws us-east-1 app=c7g.xlarge load=c7g.2xlarge",
+  "commit": "385846f20bfb302fd0ca420e74044902c213b6a7",
+  "published": true,
+  "finished_at": "2026-12-21T20:53:08+00:00"
+}

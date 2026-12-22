@@ -1,0 +1,31 @@
+{
+  "scenario": "instant",
+  "rate": 4000,
+  "rep": 3,
+  "warmup_s": 30,
+  "measure_s": 90,
+  "expected": 360002,
+  "succeeded": 81616,
+  "dropped": 269386,
+  "error_rate": 0.7732901483880645,
+  "added_latency_ms": {
+    "med": 2134.4876955,
+    "p(95)": 2225.8837475,
+    "p(99)": 7645.27874625,
+    "max": 11718.69133
+  },
+  "total_latency_ms": {
+    "p(99)": 7645.27874625,
+    "max": 11718.69133,
+    "med": 2134.4876955,
+    "p(95)": 2225.8837475
+  },
+  "variant": "flask-threads",
+  "passed": false,
+  "peak_cpu_percent": 210.41,
+  "last_memory": "115.2MiB",
+  "host": "aws us-east-1 app=c7g.xlarge load=c7g.2xlarge",
+  "commit": "385846f20bfb302fd0ca420e74044902c213b6a7",
+  "published": true,
+  "finished_at": "2026-12-22T01:53:14+00:00"
+}

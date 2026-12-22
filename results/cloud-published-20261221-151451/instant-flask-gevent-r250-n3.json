@@ -1,0 +1,31 @@
+{
+  "scenario": "instant",
+  "rate": 250,
+  "rep": 3,
+  "warmup_s": 30,
+  "measure_s": 90,
+  "expected": 22501,
+  "succeeded": 22501,
+  "dropped": 0,
+  "error_rate": 0,
+  "added_latency_ms": {
+    "med": 2.097318,
+    "p(95)": 2.618479,
+    "p(99)": 3.342577,
+    "max": 30.855178000000002
+  },
+  "total_latency_ms": {
+    "med": 2.097318,
+    "p(95)": 2.618479,
+    "p(99)": 3.342577,
+    "max": 30.855178000000002
+  },
+  "variant": "flask-gevent",
+  "passed": true,
+  "peak_cpu_percent": 55.45,
+  "last_memory": "119.1MiB",
+  "host": "aws us-east-1 app=c7g.xlarge load=c7g.2xlarge",
+  "commit": "385846f20bfb302fd0ca420e74044902c213b6a7",
+  "published": true,
+  "finished_at": "2026-12-22T01:02:20+00:00"
+}

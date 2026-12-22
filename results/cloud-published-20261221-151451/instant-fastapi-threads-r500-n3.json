@@ -1,0 +1,31 @@
+{
+  "scenario": "instant",
+  "rate": 500,
+  "rep": 3,
+  "warmup_s": 30,
+  "measure_s": 90,
+  "expected": 45001,
+  "succeeded": 45001,
+  "dropped": 0,
+  "error_rate": 0,
+  "added_latency_ms": {
+    "med": 1.820008,
+    "p(95)": 2.6403600000000003,
+    "p(99)": 3.978984,
+    "max": 49.246454
+  },
+  "total_latency_ms": {
+    "med": 1.820008,
+    "p(95)": 2.6403600000000003,
+    "p(99)": 3.978984,
+    "max": 49.246454
+  },
+  "variant": "fastapi-threads",
+  "passed": true,
+  "peak_cpu_percent": 90.84,
+  "last_memory": "148.2MiB",
+  "host": "aws us-east-1 app=c7g.xlarge load=c7g.2xlarge",
+  "commit": "385846f20bfb302fd0ca420e74044902c213b6a7",
+  "published": true,
+  "finished_at": "2026-12-22T01:06:31+00:00"
+}

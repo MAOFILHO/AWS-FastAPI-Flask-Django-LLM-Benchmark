@@ -1,0 +1,31 @@
+{
+  "scenario": "chat",
+  "rate": 25,
+  "rep": 3,
+  "warmup_s": 30,
+  "measure_s": 90,
+  "expected": 2250,
+  "succeeded": 2249,
+  "dropped": 0,
+  "error_rate": 0.0004444444444444695,
+  "added_latency_ms": {
+    "med": 3.175829000000249,
+    "p(95)": 4.152896000000032,
+    "p(99)": 4.673198039999961,
+    "max": 7.4546810000000505
+  },
+  "total_latency_ms": {
+    "max": 15003.029704999999,
+    "med": 799.1120709999999,
+    "p(95)": 3208.0220685999984,
+    "p(99)": 6086.519060879998
+  },
+  "variant": "django-threads",
+  "passed": true,
+  "peak_cpu_percent": 21.76,
+  "last_memory": "121.9MiB",
+  "host": "aws us-east-1 app=c7g.xlarge load=c7g.2xlarge",
+  "commit": "385846f20bfb302fd0ca420e74044902c213b6a7",
+  "published": true,
+  "finished_at": "2026-12-21T22:31:36+00:00"
+}

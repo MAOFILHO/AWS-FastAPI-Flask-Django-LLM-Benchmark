@@ -1,0 +1,31 @@
+{
+  "scenario": "chat",
+  "rate": 400,
+  "rep": 2,
+  "warmup_s": 30,
+  "measure_s": 90,
+  "expected": 36001,
+  "succeeded": 36001,
+  "dropped": 0,
+  "error_rate": 0,
+  "added_latency_ms": {
+    "max": 85.16003199999989,
+    "med": 2.3650340000000085,
+    "p(95)": 6.4448979999999665,
+    "p(99)": 22.86686599999996
+  },
+  "total_latency_ms": {
+    "p(99)": 6222.569105,
+    "max": 15003.750143,
+    "med": 806.5079079999999,
+    "p(95)": 3341.62633
+  },
+  "variant": "fastapi-eventloop",
+  "passed": true,
+  "peak_cpu_percent": 69.86,
+  "last_memory": "173.7MiB",
+  "host": "aws us-east-1 app=c7g.xlarge load=c7g.2xlarge",
+  "commit": "385846f20bfb302fd0ca420e74044902c213b6a7",
+  "published": true,
+  "finished_at": "2026-12-21T19:33:52+00:00"
+}

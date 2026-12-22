@@ -1,0 +1,37 @@
+{
+  "scenario": "stream",
+  "rate": 25,
+  "rep": 3,
+  "warmup_s": 30,
+  "measure_s": 90,
+  "expected": 2251,
+  "succeeded": 2251,
+  "dropped": 0,
+  "error_rate": 0,
+  "added_latency_ms": {
+    "p(95)": 3.452999999999747,
+    "p(99)": 4.884500000000001,
+    "max": 11.590000000000032,
+    "med": 2.4720000000002074
+  },
+  "first_token_ms": {
+    "med": 797,
+    "p(95)": 3205.9999999999986,
+    "p(99)": 6082.999999999998,
+    "max": 15003
+  },
+  "total_latency_ms": {
+    "p(95)": 4186.499999999999,
+    "p(99)": 7063.999999999998,
+    "max": 15983,
+    "med": 1778
+  },
+  "variant": "fastapi-eventloop",
+  "passed": true,
+  "peak_cpu_percent": 23.67,
+  "last_memory": "138.7MiB",
+  "host": "aws us-east-1 app=c7g.xlarge load=c7g.2xlarge",
+  "commit": "385846f20bfb302fd0ca420e74044902c213b6a7",
+  "published": true,
+  "finished_at": "2026-12-21T23:36:38+00:00"
+}

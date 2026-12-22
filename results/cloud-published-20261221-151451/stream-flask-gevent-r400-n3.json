@@ -1,0 +1,37 @@
+{
+  "scenario": "stream",
+  "rate": 400,
+  "rep": 3,
+  "warmup_s": 30,
+  "measure_s": 90,
+  "expected": 36000,
+  "succeeded": 11314,
+  "dropped": 17394,
+  "error_rate": 0.6857222222222222,
+  "added_latency_ms": {
+    "med": 19060.407,
+    "p(95)": 25402.80485,
+    "p(99)": 27505.557049999996,
+    "max": 28804.771
+  },
+  "first_token_ms": {
+    "med": 20231.5,
+    "p(95)": 26707.35,
+    "p(99)": 28478.87,
+    "max": 29090
+  },
+  "total_latency_ms": {
+    "med": 21201.5,
+    "p(95)": 27698.7,
+    "p(99)": 29488.61,
+    "max": 29989
+  },
+  "variant": "flask-gevent",
+  "passed": false,
+  "peak_cpu_percent": 205.38,
+  "last_memory": "217.5MiB",
+  "host": "aws us-east-1 app=c7g.xlarge load=c7g.2xlarge",
+  "commit": "385846f20bfb302fd0ca420e74044902c213b6a7",
+  "published": true,
+  "finished_at": "2026-12-22T00:33:32+00:00"
+}

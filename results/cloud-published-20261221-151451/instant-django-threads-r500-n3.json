@@ -1,0 +1,31 @@
+{
+  "scenario": "instant",
+  "rate": 500,
+  "rep": 3,
+  "warmup_s": 30,
+  "measure_s": 90,
+  "expected": 45000,
+  "succeeded": 45000,
+  "dropped": 0,
+  "error_rate": 0,
+  "added_latency_ms": {
+    "p(99)": 4.103344809999999,
+    "max": 31.437882000000002,
+    "med": 2.651463,
+    "p(95)": 2.98503095
+  },
+  "total_latency_ms": {
+    "med": 2.651463,
+    "p(95)": 2.98503095,
+    "p(99)": 4.103344809999999,
+    "max": 31.437882000000002
+  },
+  "variant": "django-threads",
+  "passed": true,
+  "peak_cpu_percent": 109.48,
+  "last_memory": "126.8MiB",
+  "host": "aws us-east-1 app=c7g.xlarge load=c7g.2xlarge",
+  "commit": "385846f20bfb302fd0ca420e74044902c213b6a7",
+  "published": true,
+  "finished_at": "2026-12-22T01:10:40+00:00"
+}

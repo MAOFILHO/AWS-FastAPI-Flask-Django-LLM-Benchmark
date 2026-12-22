@@ -1,0 +1,31 @@
+{
+  "scenario": "chat",
+  "rate": 25,
+  "rep": 2,
+  "warmup_s": 30,
+  "measure_s": 90,
+  "expected": 2250,
+  "succeeded": 2248,
+  "dropped": 0,
+  "error_rate": 0.000888888888888939,
+  "added_latency_ms": {
+    "max": 7.055398999999852,
+    "med": 2.996138500000029,
+    "p(95)": 3.99382884999996,
+    "p(99)": 4.497817650000105
+  },
+  "total_latency_ms": {
+    "p(95)": 3243.016508299999,
+    "p(99)": 5245.2620114599995,
+    "max": 15003.512398,
+    "med": 807.5546285
+  },
+  "variant": "flask-threads",
+  "passed": true,
+  "peak_cpu_percent": 6.53,
+  "last_memory": "92.07MiB",
+  "host": "aws us-east-1 app=c7g.xlarge load=c7g.2xlarge",
+  "commit": "385846f20bfb302fd0ca420e74044902c213b6a7",
+  "published": true,
+  "finished_at": "2026-12-21T19:01:02+00:00"
+}

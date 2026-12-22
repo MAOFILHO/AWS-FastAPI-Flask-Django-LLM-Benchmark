@@ -1,0 +1,21 @@
+{
+  "scenario": "chat",
+  "rate": 1000,
+  "rep": 2,
+  "warmup_s": 30,
+  "measure_s": 90,
+  "expected": 89999,
+  "succeeded": 0,
+  "dropped": 74999,
+  "error_rate": 1,
+  "added_latency_ms": null,
+  "total_latency_ms": null,
+  "variant": "fastapi-threads",
+  "passed": false,
+  "peak_cpu_percent": 93.26,
+  "last_memory": "637.2MiB",
+  "host": "aws us-east-1 app=c7g.xlarge load=c7g.2xlarge",
+  "commit": "385846f20bfb302fd0ca420e74044902c213b6a7",
+  "published": true,
+  "finished_at": "2026-12-21T19:51:21+00:00"
+}
