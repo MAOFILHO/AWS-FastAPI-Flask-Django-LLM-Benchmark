@@ -1,5 +1,7 @@
 # LLM Backend Benchmark: FastAPI vs Django vs Flask
 
+[![Checks](https://github.com/MAOFILHO/AWS-FastAPI-Flask-Django-LLM-Benchmark/actions/workflows/checks.yml/badge.svg)](https://github.com/MAOFILHO/AWS-FastAPI-Flask-Django-LLM-Benchmark/actions/workflows/checks.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 When a backend spends most of each request waiting on an LLM, does the **concurrency model**
 matter more than the **web framework**?
 
