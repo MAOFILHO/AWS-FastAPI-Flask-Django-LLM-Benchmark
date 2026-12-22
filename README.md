@@ -214,7 +214,7 @@ Environment variables read by Docker Compose:
 ## Project Structure
 
 ```
-api-benchmark/
+AWS-FastAPI-Flask-Django-LLM-Benchmark/
 ├── apps/
 │   ├── fastapi_app/          # main.py (event loop), threads.py (threads)
 │   ├── django_app/           # benchsite/: urls_async.py, urls_threads.py, common.py
