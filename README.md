@@ -1,4 +1,4 @@
-# LLM Backend Benchmark: FastAPI vs Django vs Flask
+# FastAPI vs Flask vs Django: LLM Backend Benchmark
 
 [![Checks](https://github.com/MAOFILHO/AWS-FastAPI-Flask-Django-LLM-Benchmark/actions/workflows/checks.yml/badge.svg)](https://github.com/MAOFILHO/AWS-FastAPI-Flask-Django-LLM-Benchmark/actions/workflows/checks.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](apps/fastapi_app/Dockerfile) [![FastAPI 0.168.3](https://img.shields.io/badge/FastAPI-0.168.3-009688?logo=fastapi&logoColor=white)](apps/fastapi_app/requirements.txt) [![Django 6.1.4](https://img.shields.io/badge/Django-6.1.4-092E20?logo=django&logoColor=white)](apps/django_app/requirements.txt) [![Flask 3.1.3](https://img.shields.io/badge/Flask-3.1.3-000000?logo=flask&logoColor=white)](apps/flask_app/requirements.txt) [![AWS EC2 c7g](https://img.shields.io/badge/AWS_EC2-c7g-FF9900)](#results) [![AWS CloudFormation IaC](https://img.shields.io/badge/AWS_CloudFormation-IaC-FF9900)](cloud/stack.yaml)
 
